@@ -1,0 +1,55 @@
+# Data: never commit raw or derived data (download script + checksum instead)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+*.xes
+*.xes.gz
+*.parquet
+*.feather
+*.pkl
+
+# Trained models: rebuilt by the notebooks
+models/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime files
+*.log
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# UiPath local cache
+uipath/**/.local/
+
+# Alteryx data outputs and backups
+*.yxdb
+*.bak
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude Code personal settings
+.claude/settings.local.json
