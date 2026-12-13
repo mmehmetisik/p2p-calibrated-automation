@@ -4,9 +4,9 @@ A draft for step 11; Mehmet has the final say. The post is between the two lines
 
 **Before and after posting**
 
-- The Alteryx cross-check agrees on all 85 metrics (step 6). If a number changes, change it here too.
+- Alteryx is left out of the post and the video until its cross-check has run (step 6). If it runs before posting and agrees on all 85 metrics, add it back to the tools line and the hashtags. If a number changes, change it here too.
 - Replace `[repo link]` with the repository's address once it is public.
-- Attach [figures/risk-coverage.png](figures/risk-coverage.png): it shows the 2% target and the 37% paid.
+- Attach the video. It shows [figures/risk-coverage.png](figures/risk-coverage.png), with the 2% target and the 37% paid; without the video, attach that figure instead.
 - After posting, remove this file from the repository (decided 2026-12-13).
 
 ---
@@ -33,8 +33,8 @@ A limit on the correction rate is not a limit on value. A value limit, chosen on
 
 What this does not show: time saved. A historical log shows where time was lost, not what automation would save. The publisher scaled all amounts, so shares hold but totals are not real euros. And this is one small model, not a verdict on larger ones.
 
-Built with Python (PM4Py), a local model through Ollama, Alteryx and UiPath. Every number links to the script that produced it: [repo link]
+Built with Python (PM4Py), a local model through Ollama, FastAPI and UiPath. Every number links to the script that produced it: [repo link]
 
-#ProcessMining #IntelligentAutomation #Calibration #UiPath #Alteryx
+#ProcessMining #IntelligentAutomation #Calibration #UiPath
 
 ---
