@@ -2,29 +2,76 @@
 
 **Which purchase-to-pay exceptions can an AI agent handle on its own — and how do we know when it shouldn't?**
 
-> **Status:** steps 1–4 and 7–10 are done (step 5 was dropped); step 6 waits for its Alteryx cross-check, and step 11, packaging, is under way. **The results in one page: [docs/report.md](docs/report.md).** Each step's own page is linked under *Findings so far*; the plan is in [PLAN.md](PLAN.md).
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-000000?logo=ollama&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-decision%20service-009688?logo=fastapi&logoColor=white)
+![UiPath](https://img.shields.io/badge/UiPath-robot-FA4616?logo=uipath&logoColor=white)
+![Alteryx](https://img.shields.io/badge/Alteryx-workflow-0078C0)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-## Why
+On a real purchase-to-pay log, about a third of invoices could be paid without a person while keeping corrections under a 2% target. The model that earns this is a calibrated logistic regression, not the language model. And the threshold that holds the correction rate does not hold the value at risk: the largest item paid automatically needed a correction.
 
-Process mining shows where a process gets stuck. RPA and AI agents promise to unstick it. In an audited finance process, "the model decided" is acceptable only if you can show how often the model's confidence is right — and send everything else to a person.
+**The results in one page: [docs/report.md](docs/report.md).**
 
-This project tests that on a real purchase-to-pay (P2P) event log: find the bottleneck, size it in euros, let an AI agent make one decision inside it, check its stated confidence against what actually happened, and automate only where that confidence holds.
+![How many invoices can be paid without a person? On the test set, the logistic regression at its 2% target pays 37% of invoices, and 1.6% of those needed a correction](docs/figures/risk-coverage.png)
 
-## Approach
+## Results at a glance
+
+| | Finding | Source |
+|---|---|---|
+| Bottleneck | People did 73.0% of the 57,136 payment-block releases, a median 29.2 days after the latest goods receipt; batch jobs released theirs a median 0.8 days after it | [Process discovery](docs/process-discovery.md) |
+| Automation | At a 2% target, the calibrated logistic regression pays 36.8% of test invoices automatically, and 1.63% of them needed a correction (95% interval 1.41%–1.89%) | [Baselines](docs/baselines.md) |
+| Language model | With two rates in its prompt, 99.1% of its answers are one of those rates; on 1,500 test decisions it cannot be told apart from the logistic regression | [LLM agent](docs/llm-agent.md) |
+| Robot | With the decision service up, the robot paid exactly the 21 invoices the service approved; with the service down, it paid none | [Robot](docs/robot.md) |
+| Value at risk | By count, 1.6% of automatic payments needed a correction; by value, their items hold 35.6% of what was paid automatically | [Euro impact](docs/euro-impact.md) |
+
+All five are measured on the log, not estimated. Each linked page names the script or notebook that produced its numbers.
+
+## What it looks like
+
+**The bottleneck.** Payment blocks released by people wait weeks after the goods arrive; batch jobs release theirs within a day.
+
+![Share of payment-block releases done within x days of the latest goods receipt: batch jobs reach their median at 0.8 days, people at 29.2 days](docs/figures/block-release-after-goods-receipt.png)
+
+**Do the stated probabilities hold?** The local language model's probabilities, from two prompts, against what happened on the test set, next to the logistic regression's.
+
+![Reliability diagram on the test set: observed share needing a correction against the predicted probability, for the logistic regression and two language-model prompts, with 95% intervals](docs/figures/reliability-llm.png)
+
+**The robot, fail-closed.** The UiPath robot run twice on the same 51 invoices: with the decision service up, then down. It reads its work list from a file; in production the list would come from an Orchestrator queue. These are screenshots of Studio's Output panel from 2026-12-13, cropped and captioned; Studio's interface and the operating system's error text are in Turkish, the robot's log lines in English. The checks behind the numbers are in [docs/robot.md](docs/robot.md).
+
+![The robot in UiPath Studio: with the decision service up, 21 of 51 invoices go on the payment run and 30 to a person; with the service down, all 51 go to a person](docs/figures/robot-demo.gif)
+
+## How it works
 
 | Stage | What happens | Tool |
 |---|---|---|
 | 1. Discover | Reconstruct the real process and find the bottleneck | Python (PM4Py) |
-| 2. Size | Value tied up in the bottleneck, with explicit assumptions | Alteryx |
-| 3. Decide | At one decision point, an LLM agent decides and states a probability | Python + local LLM (Ollama) |
-| 4. Measure | Calibration against the log's actual outcomes, next to a simple ML model and a majority-class baseline | Python |
-| 5. Automate | A robot processes high-confidence cases and routes the rest to a human with the agent's rationale | UiPath |
+| 2. Size | Value tied up in the bottleneck, with every assumption stated; a Python twin checks the workflow's numbers | Alteryx + Python |
+| 3. Decide | At one decision point, a local LLM and a simple ML model each state the probability that an invoice will need a correction | Python + Ollama |
+| 4. Measure | Calibration against what happened; thresholds are chosen on validation and the test set is measured once | Python |
+| 5. Automate | A decision service pays only on an explicit "pay"; a robot puts it in the payment process and routes the rest to a person | FastAPI + UiPath |
 
-How the pieces connect: [docs/architecture.md](docs/architecture.md).
+```mermaid
+flowchart LR
+    log[("BPI Challenge 2019<br/>event log")] --> events["Event table<br/>src/xes_to_table.py"]
+    events --> discovery["Process discovery<br/>notebook 01, PM4Py"]
+    discovery --> bottleneck{{"Bottleneck: payment blocks<br/>released by people"}}
+    bottleneck -. "where to decide" .-> dataset
+    events --> dataset["Decision dataset, leak-free<br/>src/decision_dataset.py"]
+    dataset --> models["Baselines, calibration, threshold<br/>notebook 02"]
+    dataset --> llm["Local LLM agent<br/>src/llm_agent.py, Ollama"]
+    llm -. "compared; does not decide" .-> models
+    models --> service["Decision service<br/>src/api.py, FastAPI"]
+    service --> audit[("Audit log")]
+    robot["UiPath robot<br/>uipath/InvoiceRobot"] -- "one invoice" --> service
+    service -- "pay or review, with reasons" --> robot
+    robot --> payment["Payment run"]
+    robot --> worklist["Person's worklist"]
+    events --> euro["Euro impact<br/>Alteryx workflow and its Python twin"]
+    models --> euro
+```
 
-The robot in UiPath Studio, run twice on the same 51 invoices: with the decision service up, then down. It reads its work list from a file; in production the list would come from an Orchestrator queue. These are screenshots of Studio's Output panel from 2026-12-13, cropped and captioned; Studio's interface and the operating system's error text are in Turkish, the robot's log lines in English. The checks behind the numbers are in [docs/robot.md](docs/robot.md).
-
-![The robot in UiPath Studio: with the decision service up, 21 of 51 invoices go on the payment run and 30 to a person; with the service down, all 51 go to a person](docs/figures/robot-demo.gif)
+Where a person decides and how each part is checked: [docs/architecture.md](docs/architecture.md).
 
 ## Principles
 
@@ -38,7 +85,7 @@ The robot in UiPath Studio, run twice on the same 51 invoices: with the decision
 
 BPI Challenge 2019 (van Dongen, 2019; 4TU.ResearchData; CC BY 4.0), a real purchase-to-pay event log from a multinational company. Raw data is not committed: `python src/download_data.py` fetches it and checks it against the publisher's checksum. Source, license and checksums are in [data/README.md](data/README.md); the recount against the publisher's figures is in [docs/data-summary.md](docs/data-summary.md).
 
-## Findings so far
+## Step by step
 
 - Step 4, process discovery: [docs/process-discovery.md](docs/process-discovery.md), generated by [the notebook](notebooks/01_process_discovery.ipynb).
 - Step 6, the euro impact: the value behind the bottleneck and what the decision rule touches, with every assumption stated: [docs/euro-impact.md](docs/euro-impact.md).
@@ -47,6 +94,7 @@ BPI Challenge 2019 (van Dongen, 2019; 4TU.ResearchData; CC BY 4.0), a real purch
 - Step 8b, the LLM agent: does its stated probability hold, and does it beat the baseline on the same decisions? [docs/llm-agent.md](docs/llm-agent.md).
 - Step 9, the decision service: pay automatically or ask a person, with the reasons, and what it decides on every test invoice: [docs/decision-service.md](docs/decision-service.md).
 - Step 10, the robot: a UiPath robot puts the decision service inside a payment process, checked against the service's audit log with the service up and down: [docs/robot.md](docs/robot.md).
+- Step 11, the report and how the pieces connect: [docs/report.md](docs/report.md), [docs/architecture.md](docs/architecture.md).
 
 ## Reproduce
 
@@ -95,6 +143,10 @@ The four LLM runs take hours on a laptop GPU. A rerun resumes where the last one
 ├── CLAUDE.md    working rules for the AI coding assistant
 └── LICENSE      MIT license
 ```
+
+## Status
+
+Steps 1–4 and 7–10 are done; step 5 was dropped because Celonis offers no trial and its free access is closed. Step 6 is half done: the Python side is finished, and the Alteryx cross-check waits for the Alteryx sign-in. Step 11, packaging, is nearly done. The plan and every decision are in [PLAN.md](PLAN.md).
 
 ## License
 
