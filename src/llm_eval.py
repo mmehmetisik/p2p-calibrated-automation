@@ -41,13 +41,17 @@ def stated(a: pd.DataFrame) -> np.ndarray:
     return np.where(a["valid"], a["probability"].astype(float), np.inf)
 
 
-def echoes_prompt_number(a: pd.DataFrame, base_rate: float) -> pd.Series:
-    """True where the stated probability equals, as rounded in the prompt, the overall rate or the
-    vendor's own correction rate. In the facts variant neither number is written in the prompt."""
-    known = a["vendor_known_invoices"].replace(0, np.nan)
-    vendor_rate = (a["vendor_known_corrections"] / known).round(3)
+def rate_echoes(a: pd.DataFrame, base_rate: float) -> pd.DataFrame:
+    """Where a valid stated probability equals, as rounded in the prompt, the overall correction
+    rate ("overall") or the vendor's own correction rate so far ("vendor"). Both can be true when
+    the two rates round alike. The facts variant writes neither rate into the prompt, only the
+    vendor's raw counts, so a match on "vendor" there means the model worked the rate out."""
+    vendor_rate = (a["vendor_known_corrections"] / a["vendor_known_invoices"].replace(0, np.nan)).round(3)
     p = a["probability"].astype(float)
-    return a["valid"] & (((p - round(base_rate, 3)).abs() < 5e-4) | ((p - vendor_rate).abs() < 5e-4))
+    return pd.DataFrame({
+        "overall": a["valid"] & ((p - round(base_rate, 3)).abs() < 5e-4),
+        "vendor": a["valid"] & ((p - vendor_rate).abs() < 5e-4),
+    })
 
 
 def paired_brier_difference(y: np.ndarray, p_a: np.ndarray, p_b: np.ndarray, n: int = 2000, seed: int = 7):

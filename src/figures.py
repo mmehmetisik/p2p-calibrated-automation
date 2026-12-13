@@ -68,9 +68,13 @@ def edge_bars(edges: pd.DataFrame, highlight_target: str, title: str, subtitle: 
 
 
 def risk_coverage_plot(curves: dict, colors: dict, base_rate: float, targets: tuple, points: dict,
-                       min_auto: int = 500):
+                       min_auto: int = 500, dots: str = "thresholds chosen on validation",
+                       target_label_x: float = 99, legend_loc: str = "lower right"):
     """Share of invoices paid automatically (x) against the correction rate among them (y), one
-    line per model on test; dots mark each model's operating point chosen on validation."""
+    line per model on test; dots mark each model's operating point chosen on validation.
+
+    points: {name: (coverage, risk, (dx, dy))} or with a fourth item, the label's alignment
+    ("left" or "right"). The subtitle mentions dots only when there are some."""
     fig, ax = _base((8.2, 4.6))
     for name, rc in curves.items():
         rc = rc[rc["n_auto"] >= min_auto]
@@ -79,22 +83,23 @@ def risk_coverage_plot(curves: dict, colors: dict, base_rate: float, targets: tu
     ax.text(99, base_rate * 100 + 0.12, f"No ranking: {base_rate:.1%} at any share", ha="right", color=INK_2, fontsize=8.5)
     for target in targets:
         ax.axhline(target * 100, color=AXIS, linewidth=0.8, linestyle=":")
-        ax.text(99, target * 100 + 0.08, f"{target:.0%} target", ha="right", color=INK_2, fontsize=8.5)
-    for name, (coverage, risk, offset) in points.items():
+        ax.text(target_label_x, target * 100 + 0.08, f"{target:.0%} target",
+                ha="right" if target_label_x > 50 else "left", color=INK_2, fontsize=8.5)
+    for name, (coverage, risk, offset, *align) in points.items():
         ax.plot([coverage * 100], [risk * 100], "o", color=colors[name], markersize=7,
                 markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=3)
         ax.annotate(f"{coverage:.0%} paid, {risk:.1%} corrected", (coverage * 100, risk * 100),
-                    xytext=offset, textcoords="offset points", color=INK, fontsize=8.5)
+                    xytext=offset, textcoords="offset points", ha=align[0] if align else "left",
+                    color=INK, fontsize=8.5)
     ax.set_xlim(0, 100)
     ax.set_ylim(0, max(base_rate * 100 * 1.25, 5))
     ax.set_xlabel("Invoices paid automatically (%)", color=INK_2, fontsize=9)
     ax.set_ylabel("Needed a correction among them (%)", color=INK_2, fontsize=9)
-    ax.legend(frameon=False, loc="lower right", fontsize=9, labelcolor=INK)
-    _titles(
-        ax,
-        "How many invoices can be paid without a person?",
-        f"Test set. Invoices paid in order of lowest predicted risk; lines start at {min_auto} invoices. Dots: thresholds chosen on validation",
-    )
+    ax.legend(frameon=False, loc=legend_loc, fontsize=9, labelcolor=INK)
+    subtitle =f"Test set. Invoices paid in order of lowest predicted risk; lines start at {min_auto} invoices."
+    if points:
+        subtitle += f" Dots: {dots}"
+    _titles(ax, "How many invoices can be paid without a person?", subtitle)
     fig.tight_layout()
     return fig
 

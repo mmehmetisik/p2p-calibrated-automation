@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 import time
 import urllib.request
@@ -165,11 +166,41 @@ def ask(prompt: str, model: str) -> dict:
     return result
 
 
+def gpu_temperature() -> int | None:
+    """Current GPU temperature in °C from nvidia-smi; None if it cannot be read."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10)
+        return int(out.stdout.strip().splitlines()[0])
+    except Exception:
+        return None
+
+
+def cool_down(max_temp: int, resume_temp: int, step: int = 30) -> int:
+    """If the GPU is at or above max_temp, wait until it is at or below resume_temp. Returns the
+    seconds waited. Protects a laptop GPU on long unattended runs; the answers do not depend on it."""
+    temp = gpu_temperature()
+    if temp is None or temp < max_temp:
+        return 0
+    print(f"  GPU at {temp}°C: pausing until it is at or below {resume_temp}°C", flush=True)
+    waited = 0
+    while temp is not None and temp > resume_temp:
+        time.sleep(step)
+        waited += step
+        temp = gpu_temperature()
+    print(f"  resumed after {waited}s at {temp}°C", flush=True)
+    return waited
+
+
 def answers_path(model: str, variant: str) -> Path:
     return OUT_DIR / f"{re.sub(r'[^a-z0-9.]+', '-', model.lower())}_{variant}.jsonl"
 
 
-def run(split: str, n: int, model: str, variant: str) -> Path:
+def run(split: str, n: int, model: str, variant: str, pause: float = 0.0,
+        max_gpu_temp: int | None = None, resume_gpu_temp: int | None = None) -> Path:
+    """Ask the model about the first n sampled decisions of a split that have no answer yet.
+    `pause` (seconds after each question) and the GPU temperature guard only slow the run down;
+    they never change a prompt or an answer."""
     out = answers_path(model, variant)
     out.parent.mkdir(parents=True, exist_ok=True)
     done = set()
@@ -198,6 +229,10 @@ def run(split: str, n: int, model: str, variant: str) -> Path:
             fh.flush()
             state = f"p={answer['probability']:.3f}" if answer["valid"] else f"INVALID ({answer['error']})"
             print(f"{i + 1:>5}/{n}  {answer['seconds']:6.1f}s  {state}", flush=True)
+            if pause:
+                time.sleep(pause)
+            if max_gpu_temp is not None:
+                cool_down(max_gpu_temp, resume_gpu_temp if resume_gpu_temp is not None else max_gpu_temp - 8)
     return out
 
 
@@ -207,8 +242,11 @@ def main() -> int:
     parser.add_argument("--split", choices=("validation", "test"), required=True)
     parser.add_argument("--n", type=int, required=True)
     parser.add_argument("--model", default="qwen3.5:4b")
+    parser.add_argument("--pause", type=float, default=0.0, help="seconds to wait after each question")
+    parser.add_argument("--max-gpu-temp", type=int, help="pause the run when the GPU reaches this °C")
+    parser.add_argument("--resume-gpu-temp", type=int, help="continue once the GPU is back at or below this °C")
     args = parser.parse_args()
-    out = run(args.split, args.n, args.model, args.variant)
+    out = run(args.split, args.n, args.model, args.variant, args.pause, args.max_gpu_temp, args.resume_gpu_temp)
     print(f"Answers in {out.relative_to(ROOT).as_posix()}")
     return 0
 
