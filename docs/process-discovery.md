@@ -6,7 +6,7 @@ Every number below is **measured** from the BPI Challenge 2019 log; nothing is e
 ## The bottleneck: payment blocks released by people
 
 - **41,694 of 57,136 payment-block releases (73.0%) were done by people**, in 40,615 cases (16.1% of all cases).
-- People lifted a block a median **7.1 days** after the invoice was recorded (90th percentile 57.9 days) and **29.2 days** after the latest goods receipt (90th percentile 96.3 days). Batch jobs lifted theirs a median **0.8 days** after the goods receipt.
+- People lifted a block a median **7.1 days** after the invoice was recorded (90th percentile 57.9 days) and **29.2 days** after the latest goods receipt (90th percentile 96.3 days). Batch jobs lifted theirs a median **0.8 days** after the goods receipt. The delays after the goods receipt cover the 56,570 releases with a goods receipt before them; the other 566 (526 by people, 40 by batch jobs) have none, so the chart below leaves them out.
 - In **98.1%** of the releases by people, no price or quantity change was recorded between the invoice and the release (785 had one). The log does not show what people checked, so this does not mean nothing was checked.
 
 ![Block release after goods receipt](figures/block-release-after-goods-receipt.png)

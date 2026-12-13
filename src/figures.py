@@ -144,6 +144,12 @@ def release_ecdf(removals: pd.DataFrame, max_days: int = 120):
     ax.set_xlabel("Days from the latest goods receipt to the block release", color=INK_2, fontsize=9)
     ax.set_ylabel("Releases done (%)", color=INK_2, fontsize=9)
     ax.legend(frameon=False, loc="lower right", fontsize=9, labelcolor=INK)
+    # A release with no goods receipt before it has no delay to plot. Naming how many are left out
+    # lets a reader square the legend's n with the release counts in the findings.
+    missing = removals["days_after_goods_receipt"].isna().groupby(removals["by"]).sum()
+    ax.text(0, -0.17, f"Not shown: {int(missing.sum()):,} releases with no goods receipt before them "
+            f"({int(missing.get('human', 0)):,} by people, {int(missing.get('batch', 0)):,} by batch jobs)",
+            transform=ax.transAxes, color=INK_2, fontsize=8, va="top")
     _titles(
         ax,
         "Blocks released by people wait weeks after the goods arrive",
