@@ -22,6 +22,10 @@ This project tests that on a real purchase-to-pay (P2P) event log: find the bott
 
 How the pieces connect: [docs/architecture.md](docs/architecture.md).
 
+The robot in UiPath Studio, run twice on the same 51 invoices: with the decision service up, then down. These are screenshots of Studio's Output panel from 2026-12-13, cropped and captioned; Studio's interface and the operating system's error text are in Turkish, the robot's log lines in English. The checks behind the numbers are in [docs/robot.md](docs/robot.md).
+
+![The robot in UiPath Studio: with the decision service up, 21 of 51 invoices go on the payment run and 30 to a person; with the service down, all 51 go to a person](docs/figures/robot-demo.gif)
+
 ## Principles
 
 - **Measured and estimated stay apart.** A historical log shows where time was lost; it cannot show time saved. Every number in the report states its source and which of the two it is.
@@ -88,5 +92,10 @@ The four LLM runs take hours on a laptop GPU. A rerun resumes where the last one
 ├── uipath/      UiPath Studio project
 ├── docs/        report, figures, architecture diagram
 ├── PLAN.md      roadmap and decision log
-└── CLAUDE.md    working rules for the AI coding assistant
+├── CLAUDE.md    working rules for the AI coding assistant
+└── LICENSE      MIT license
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). The data is not part of the repository: the download script fetches the BPI Challenge 2019 log, which its publisher released under CC BY 4.0 (see *Data*). The process-discovery notebook uses pm4py, which is licensed separately under AGPL-3.0-or-later and installed from `requirements.txt`.
