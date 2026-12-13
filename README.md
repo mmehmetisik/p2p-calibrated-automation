@@ -38,6 +38,7 @@ BPI Challenge 2019 (van Dongen, 2019; 4TU.ResearchData; CC BY 4.0), a real purch
 - Step 7, the decision the agent will make, and its leak-free dataset: [docs/decision-point.md](docs/decision-point.md).
 - Step 8a, baselines: how many invoices can be paid without a person at a given correction rate: [docs/baselines.md](docs/baselines.md).
 - Step 8b, the LLM agent: does its stated probability hold, and does it beat the baseline on the same decisions? [docs/llm-agent.md](docs/llm-agent.md).
+- Step 9, the decision service: pay automatically or ask a person, with the reasons, and what it decides on every test invoice: [docs/decision-service.md](docs/decision-service.md).
 
 ## Reproduce
 
@@ -56,6 +57,10 @@ ollama pull qwen3.5:4b                       # the local LLM, through Ollama
 .venv/Scripts/python src/llm_agent.py --variant facts --split validation --n 1500
 .venv/Scripts/python src/llm_agent.py --variant facts --split test --n 1500
 .venv/Scripts/jupyter nbconvert --to notebook --execute --inplace notebooks/03_llm_agent.ipynb
+.venv/Scripts/python -m unittest discover -s tests -v      # decision service tests
+.venv/Scripts/python tests/break_check.py                 # each test fails when its behaviour is broken
+.venv/Scripts/python src/replay_decisions.py              # the service on every test invoice
+.venv/Scripts/uvicorn --app-dir src api:app --host 127.0.0.1 --port 8000   # run the service
 ```
 
 The four LLM runs take hours on a laptop GPU. A rerun resumes where the last one stopped; `--pause` and `--max-gpu-temp` keep the GPU cool. Every answer records the model digest, which the report quotes.
@@ -66,7 +71,8 @@ The four LLM runs take hours on a laptop GPU. A rerun resumes where the last one
 .
 ├── data/        raw, interim and processed data (not committed)
 ├── notebooks/   analysis notebooks, numbered in run order
-├── src/         reusable Python code
+├── src/         reusable Python code and the decision service
+├── tests/       tests of the decision service
 ├── alteryx/     Alteryx workflow(s)
 ├── uipath/      UiPath Studio project
 ├── docs/        report, figures, architecture diagram
