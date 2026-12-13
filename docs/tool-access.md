@@ -46,6 +46,8 @@ Checked on 2026-11-25 against the vendors' own pages (sources at the end); the s
 - The form's first question asks what you hope to evaluate. Answering "Academic or personal learning" replaces the trial form with a pointer to the academic license, so the trial needs one of the other answers; we chose "Learning the basics".
 - A company-domain email was accepted. The second page requires country, first and last name, company, phone, function, role and job title. Marketing emails are a separate, optional checkbox, left unticked.
 - After submitting, the page says the trial is being set up and that sign-in details will follow by email. It gives no time.
+- Alteryx One has no password: each sign-in sends a one-time code by email. The welcome email arrived the same day, but the codes did not reach the company address.
+- A second sign-up the same day, with an address on another company domain, was accepted, but its sign-in codes did not arrive either. A personal webmail address is refused as not a business email.
 
 ## UiPath
 
