@@ -7,7 +7,7 @@ Checked on 2026-11-25 against the vendors' own pages (sources at the end); the s
 | Tool | Route | Cost and duration | What the pages confirm for our needs | Main risk |
 |---|---|---|---|---|
 | Celonis | Not used (decision 2026-12-06) | No trial; free access closed | **No platform access:** the STaR sign-up form says free software access for process analysis is currently unavailable | Step 5 dropped |
-| Alteryx | Alteryx One trial, started at step 6 (SparkED student license not used) | Free for 30 days | Designer Desktop under the trial | The trial form asks for a business email |
+| Alteryx | Alteryx One trial, signed up for on 2026-12-13 at step 6 (SparkED student license not used) | Free for 30 days | Designer Desktop under the trial | A business email is required; a company-domain address was accepted |
 | UiPath | Community plan | Free, no end date (12-month license that renews automatically) | Desktop Studio, 1 unattended robot, Action Center, API workflows | Orchestrator queues not named; monthly credit allowance not published |
 
 ## Celonis
@@ -41,6 +41,12 @@ Checked on 2026-11-25 against the vendors' own pages (sources at the end); the s
 - The sign-up form has a "Business Email" field marked as required.
 - **Start the trial only when step 6 begins**, so its 30 days aren't spent waiting.
 
+**Sign-up, 2026-12-13**
+
+- The form's first question asks what you hope to evaluate. Answering "Academic or personal learning" replaces the trial form with a pointer to the academic license, so the trial needs one of the other answers; we chose "Learning the basics".
+- A company-domain email was accepted. The second page requires country, first and last name, company, phone, function, role and job title. Marketing emails are a separate, optional checkbox, left unticked.
+- After submitting, the page says the trial is being set up and that sign-in details will follow by email. It gives no time.
+
 ## UiPath
 
 **Route: Community plan** ([plan page](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/community-plan), [licensing framework](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/unified-pricing-licensing-plan-framework), [announcement, 2026-07-28](https://forum.uipath.com/t/community-edition-rebuilt-for-today-s-developers/5764700), [pricing](https://www.uipath.com/pricing))
@@ -57,7 +63,7 @@ Checked on 2026-11-25 against the vendors' own pages (sources at the end); the s
 No student programs. Free tiers and trials need only an account (email and password), while the student programs ask for identity verification.
 
 1. **UiPath Community:** sign up before step 10 through "Start building free". Once in, check whether Orchestrator shows Queues and how many credits the Licenses page lists.
-2. **Alteryx One trial:** start it at step 6, not earlier; the form requires a business email.
+2. **Alteryx One trial:** start it at step 6, not earlier; the form requires a business email. Signed up for on 2026-12-13.
 3. **Celonis:** not used. There is no trial and free access is closed, so step 5 is dropped. Revisit only if free access returns.
 
 ## Sources

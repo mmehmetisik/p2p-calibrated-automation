@@ -1,0 +1,7 @@
+assumption,level,value,unit,note
+minutes_per_release,low,5,minutes,"A person's time for one payment-block release. Not recorded in the log; illustrative values and not a benchmark"
+minutes_per_release,central,10,minutes,"A person's time for one payment-block release. Not recorded in the log; illustrative values and not a benchmark"
+minutes_per_release,high,20,minutes,"A person's time for one payment-block release. Not recorded in the log; illustrative values and not a benchmark"
+payment_term,low,14,days,"Days from the invoice to its due date. Not recorded in the log and real terms differ by vendor; illustrative values"
+payment_term,central,30,days,"Days from the invoice to its due date. Not recorded in the log and real terms differ by vendor; illustrative values"
+payment_term,high,60,days,"Days from the invoice to its due date. Not recorded in the log and real terms differ by vendor; illustrative values"
