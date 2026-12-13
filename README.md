@@ -2,7 +2,7 @@
 
 **Which purchase-to-pay exceptions can an AI agent handle on its own — and how do we know when it shouldn't?**
 
-> **Status:** work in progress — see [PLAN.md](PLAN.md) for the current step. Results so far are linked under *Findings so far*; the full report comes with step 11.
+> **Status:** steps 1–4 and 7–10 are done (step 5 was dropped); step 6 waits for its Alteryx cross-check, and step 11, packaging, is under way. **The results in one page: [docs/report.md](docs/report.md).** Each step's own page is linked under *Findings so far*; the plan is in [PLAN.md](PLAN.md).
 
 ## Why
 
@@ -19,6 +19,8 @@ This project tests that on a real purchase-to-pay (P2P) event log: find the bott
 | 3. Decide | At one decision point, an LLM agent decides and states a probability | Python + local LLM (Ollama) |
 | 4. Measure | Calibration against the log's actual outcomes, next to a simple ML model and a majority-class baseline | Python |
 | 5. Automate | A robot processes high-confidence cases and routes the rest to a human with the agent's rationale | UiPath |
+
+How the pieces connect: [docs/architecture.md](docs/architecture.md).
 
 ## Principles
 
