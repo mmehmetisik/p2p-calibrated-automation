@@ -32,7 +32,7 @@ Every number below links to the page that produced it, and each of those pages n
 
 - **Calibrate first, then automate only where the interval holds.** The model's risk held on test: 1.63% against a 2% target. Because only an explicit "pay" pays, errors and outages sent invoices to a person instead of paying them.
 - **The language model did not earn the decision.** Its probabilities were no better than the simple model's at this sample size, and with the rates in its prompt it mostly read them back. It does not decide.
-- **A limit on the correction rate is not a limit on value.** Where value is concentrated, a value limit chosen on validation is the next control to test. It is an open question in [PLAN.md](../PLAN.md).
+- **A limit on the correction rate is not a limit on value.** Where value is concentrated, a value limit chosen on validation is the next control to test. In practice an amount limit comes from the company's approval policy, not from the model; the decision service has none, as logged in [PLAN.md](../PLAN.md).
 
 ## Limits
 

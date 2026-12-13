@@ -63,7 +63,7 @@ Checked on 2026-11-25 against the vendors' own pages (sources at the end); the s
 No student programs. Free tiers and trials need only an account (email and password), while the student programs ask for identity verification.
 
 1. **UiPath Community:** sign up before step 10 through "Start building free". Once in, check whether Orchestrator shows Queues and how many credits the Licenses page lists.
-2. **Alteryx One trial:** start it at step 6, not earlier; the form requires a business email. Signed up for on 2026-12-13.
+2. **Alteryx One trial:** start it at step 6, not earlier; the form requires a business email. Signed up for on 2026-12-13. If the sign-in email has not come by 2026-12-15, the SparkED student license is the fallback ([PLAN.md](../PLAN.md)).
 3. **Celonis:** not used. There is no trial and free access is closed, so step 5 is dropped. Revisit only if free access returns.
 
 ## Sources

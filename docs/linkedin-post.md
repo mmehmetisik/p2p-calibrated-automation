@@ -2,11 +2,12 @@
 
 A draft for step 11; Mehmet has the final say. The post is between the two lines below, written to be pasted as it is. Every number in it comes from the [report](report.md) and the pages the report links; all of them are measured, none estimated.
 
-**Before posting**
+**Before and after posting**
 
 - The Alteryx cross-check agrees on all 85 metrics (step 6). If a number changes, change it here too.
 - Replace `[repo link]` with the repository's address once it is public.
 - Attach [figures/risk-coverage.png](figures/risk-coverage.png): it shows the 2% target and the 37% paid.
+- After posting, remove this file from the repository (decided 2026-12-13).
 
 ---
 

@@ -22,7 +22,7 @@ This project tests that on a real purchase-to-pay (P2P) event log: find the bott
 
 How the pieces connect: [docs/architecture.md](docs/architecture.md).
 
-The robot in UiPath Studio, run twice on the same 51 invoices: with the decision service up, then down. These are screenshots of Studio's Output panel from 2026-12-13, cropped and captioned; Studio's interface and the operating system's error text are in Turkish, the robot's log lines in English. The checks behind the numbers are in [docs/robot.md](docs/robot.md).
+The robot in UiPath Studio, run twice on the same 51 invoices: with the decision service up, then down. It reads its work list from a file; in production the list would come from an Orchestrator queue. These are screenshots of Studio's Output panel from 2026-12-13, cropped and captioned; Studio's interface and the operating system's error text are in Turkish, the robot's log lines in English. The checks behind the numbers are in [docs/robot.md](docs/robot.md).
 
 ![The robot in UiPath Studio: with the decision service up, 21 of 51 invoices go on the payment run and 30 to a person; with the service down, all 51 go to a person](docs/figures/robot-demo.gif)
 
