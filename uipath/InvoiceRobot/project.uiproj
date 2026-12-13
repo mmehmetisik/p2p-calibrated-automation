@@ -1,0 +1,6 @@
+{
+  "Name": "InvoiceRobot",
+  "ProjectType": "Process",
+  "Description": "Asks the decision service about each invoice on the work list: an explicit \"pay\" puts it on the payment run, everything else on a person's worklist.",
+  "MainFile": "Main.xaml"
+}

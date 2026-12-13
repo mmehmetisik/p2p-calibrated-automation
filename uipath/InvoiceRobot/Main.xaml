@@ -1,0 +1,349 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Main"
+ this:Main.in_WorkListFile="..\..\data\processed\robot_queue.csv"
+ this:Main.in_OutputFolder="..\..\data\interim\robot\service-up"
+ this:Main.in_ServiceUrl="http://127.0.0.1:8000/decide"
+ this:Main.in_TimeoutMs="10000"
+ xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+ xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+ xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json"
+ xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+ xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+ xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+ xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib"
+ xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+ xmlns:this="clr-namespace:"
+ xmlns:ui="http://schemas.uipath.com/workflow/activities"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="The invoices to handle: a CSV file with case_id and decision_time (written by src/robot_queue.py)." Name="in_WorkListFile" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Folder for this run's two lists: payment_run.csv and review_worklist.csv." Name="in_OutputFolder" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="The decision service (step 9), on this computer only." Name="in_ServiceUrl" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="How long to wait for an answer; no answer in time sends the invoice to a person." Name="in_TimeoutMs" Type="InArgument(x:Int32)" />
+    <x:Property Name="out_Paid" Type="OutArgument(x:Int32)" />
+    <x:Property Name="out_ToPerson" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Microsoft.VisualBasic.Activities</x:String>
+      <x:String>Newtonsoft.Json</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Runtime</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Web.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Invoice robot" sap2010:Annotation.AnnotationText="For each invoice on the work list, ask the decision service. Only an answer with status 200 and decision &quot;pay&quot; puts the invoice on the payment run; every other outcome, including no answer, sends it to a person (fail-closed). Nothing is paid: the payment run is a file.">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="paymentFile" />
+      <Variable x:TypeArguments="x:String" Name="reviewFile" />
+      <Variable x:TypeArguments="x:String" Name="workList" />
+      <Variable x:TypeArguments="x:String" Default="case_id,decision_time,decision,risk,threshold,item_value,reasons,error,http_status,processed_at" Name="header" />
+      <Variable x:TypeArguments="x:String" Name="q" />
+    </Sequence.Variables>
+    <ui:LogMessage DisplayName="Log the start" Level="Info">
+      <ui:LogMessage.Message>
+        <InArgument x:TypeArguments="x:Object">["Invoice robot started. Work list: " + in_WorkListFile + "; decision service: " + in_ServiceUrl]</InArgument>
+      </ui:LogMessage.Message>
+    </ui:LogMessage>
+    <Assign DisplayName="Quote character for the CSV lists">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[q]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[ChrW(34).ToString()]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:CreateDirectory DisplayName="Create the run folder" Path="[in_OutputFolder]" />
+    <Assign DisplayName="Payment run file">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[paymentFile]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[Path.Combine(in_OutputFolder, "payment_run.csv")]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Person's worklist file">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[reviewFile]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[Path.Combine(in_OutputFolder, "review_worklist.csv")]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:WriteTextFile DisplayName="Start an empty payment run" FileName="[paymentFile]" Text="[header + Environment.NewLine]" />
+    <ui:WriteTextFile DisplayName="Start an empty worklist for a person" FileName="[reviewFile]" Text="[header + Environment.NewLine]" />
+    <ui:ReadTextFile DisplayName="Read the work list" FileName="[in_WorkListFile]" Content="[workList]" />
+    <ForEach x:TypeArguments="x:String" DisplayName="For each invoice on the work list" Values="[workList.Split({vbCrLf, vbLf}, StringSplitOptions.RemoveEmptyEntries).Skip(1)]">
+      <ActivityAction x:TypeArguments="x:String">
+        <ActivityAction.Argument>
+          <DelegateInArgument x:TypeArguments="x:String" Name="line" />
+        </ActivityAction.Argument>
+        <Sequence DisplayName="Handle one invoice">
+          <Sequence.Variables>
+            <Variable x:TypeArguments="x:String" Name="caseId" />
+            <Variable x:TypeArguments="x:String" Name="decisionTime" />
+            <Variable x:TypeArguments="x:String" Name="body" />
+            <Variable x:TypeArguments="x:String" Default="" Name="responseText" />
+            <Variable x:TypeArguments="x:Int32" Default="0" Name="statusCode" />
+            <Variable x:TypeArguments="njl:JObject" Name="answer" />
+            <Variable x:TypeArguments="x:String" Default="" Name="decision" />
+            <Variable x:TypeArguments="x:String" Default="" Name="risk" />
+            <Variable x:TypeArguments="x:String" Default="" Name="threshold" />
+            <Variable x:TypeArguments="x:String" Default="" Name="itemValue" />
+            <Variable x:TypeArguments="x:String" Default="" Name="reasons" />
+            <Variable x:TypeArguments="x:String" Default="" Name="errorText" />
+            <Variable x:TypeArguments="x:String" Name="row" />
+          </Sequence.Variables>
+          <Assign DisplayName="Invoice: purchase item">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[caseId]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[line.Split(","c)(0).Trim()]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Invoice: when it was recorded">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[decisionTime]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[line.Split(","c)(1).Trim()]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Request body">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[body]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[New JObject(New JProperty("case_id", caseId), New JProperty("decision_time", decisionTime)).ToString(Newtonsoft.Json.Formatting.None)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <TryCatch DisplayName="Ask the decision service (fail-closed)">
+            <TryCatch.Try>
+              <Sequence DisplayName="Call and read the answer">
+                <ui:HttpClient AcceptFormat="JSON" Body="[body]" BodyFormat="application/json" ContinueOnError="False" DisplayName="POST /decide" EndPoint="[in_ServiceUrl]" Method="POST" Result="[responseText]" StatusCode="[statusCode]" TimeoutMS="[in_TimeoutMs]">
+                  <ui:HttpClient.Attachments>
+                    <scg:Dictionary x:TypeArguments="x:String, InArgument(x:String)" />
+                  </ui:HttpClient.Attachments>
+                  <ui:HttpClient.Cookies>
+                    <scg:Dictionary x:TypeArguments="x:String, InArgument(x:String)" />
+                  </ui:HttpClient.Cookies>
+                  <ui:HttpClient.Headers>
+                    <scg:Dictionary x:TypeArguments="x:String, InArgument(x:String)" />
+                  </ui:HttpClient.Headers>
+                  <ui:HttpClient.Parameters>
+                    <scg:Dictionary x:TypeArguments="x:String, InArgument(x:String)" />
+                  </ui:HttpClient.Parameters>
+                  <ui:HttpClient.UrlSegments>
+                    <scg:Dictionary x:TypeArguments="x:String, InArgument(x:String)" />
+                  </ui:HttpClient.UrlSegments>
+                </ui:HttpClient>
+                <If Condition="[statusCode = 200]" DisplayName="Did the service answer?">
+                  <If.Then>
+                    <Sequence DisplayName="Read the answer">
+                      <Assign DisplayName="Parse the answer">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="njl:JObject">[answer]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="njl:JObject">[JObject.Parse(responseText)]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <Assign DisplayName="Decision">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[decision]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(answer.Value(Of String)("decision"), "")]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <Assign DisplayName="Risk">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[risk]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(answer("risk") Is Nothing OrElse answer("risk").Type = JTokenType.Null, "", answer("risk").ToString(Newtonsoft.Json.Formatting.None))]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <Assign DisplayName="Threshold">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[threshold]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(answer("threshold") Is Nothing OrElse answer("threshold").Type = JTokenType.Null, "", answer("threshold").ToString(Newtonsoft.Json.Formatting.None))]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <Assign DisplayName="Item value">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[itemValue]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(answer("item_value") Is Nothing OrElse answer("item_value").Type = JTokenType.Null, "", answer("item_value").ToString(Newtonsoft.Json.Formatting.None))]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <Assign DisplayName="Reasons">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[reasons]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(answer("reasons") Is Nothing, "", String.Join(" | ", answer("reasons").Values(Of String)()))]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <Assign DisplayName="Why the service could not decide, if it could not">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[errorText]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(answer.Value(Of String)("error"), "")]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <If Condition="[If(answer.Value(Of String)(&quot;case_id&quot;), &quot;&quot;) &lt;&gt; caseId]" DisplayName="Is the answer about this invoice?">
+                        <If.Then>
+                          <Sequence DisplayName="Answer about another invoice: do not use it">
+                            <Assign DisplayName="Record why: answer about another invoice">
+                              <Assign.To>
+                                <OutArgument x:TypeArguments="x:String">[errorText]</OutArgument>
+                              </Assign.To>
+                              <Assign.Value>
+                                <InArgument x:TypeArguments="x:String">["the answer is about another invoice"]</InArgument>
+                              </Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="No decision: answer about another invoice">
+                              <Assign.To>
+                                <OutArgument x:TypeArguments="x:String">[decision]</OutArgument>
+                              </Assign.To>
+                              <Assign.Value>
+                                <InArgument x:TypeArguments="x:String">[""]</InArgument>
+                              </Assign.Value>
+                            </Assign>
+                          </Sequence>
+                        </If.Then>
+                      </If>
+                    </Sequence>
+                  </If.Then>
+                  <If.Else>
+                    <Assign DisplayName="Record the status">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[errorText]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">["the decision service answered with status " + statusCode.ToString()]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                  </If.Else>
+                </If>
+              </Sequence>
+            </TryCatch.Try>
+            <TryCatch.Catches>
+              <Catch x:TypeArguments="s:Exception">
+                <ActivityAction x:TypeArguments="s:Exception">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="s:Exception" Name="exception" />
+                  </ActivityAction.Argument>
+                  <Sequence DisplayName="No usable answer">
+                    <Assign DisplayName="Record why: no usable answer">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[errorText]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">["no answer from the decision service: " + exception.Message]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="No decision: no usable answer">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[decision]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[""]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                  </Sequence>
+                </ActivityAction>
+              </Catch>
+            </TryCatch.Catches>
+          </TryCatch>
+          <Assign DisplayName="CSV row for this invoice">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[row]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[String.Join(",", {caseId, decisionTime, decision, risk, threshold, itemValue, reasons, errorText, If(statusCode = 0, "", statusCode.ToString()), DateTime.UtcNow.ToString("o")}.Select(Function(v) q + v.Replace(q, q + q) + q))]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <If Condition="[statusCode = 200 AndAlso decision = &quot;pay&quot; AndAlso errorText = &quot;&quot;]" DisplayName="Pay only on an explicit &quot;pay&quot;">
+            <If.Then>
+              <Sequence DisplayName="Put on the payment run">
+                <ui:AppendLine DisplayName="Add to the payment run" FileName="[paymentFile]" Text="[row]" />
+                <Assign DisplayName="Count the payment">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:Int32">[out_Paid]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:Int32">[out_Paid + 1]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <ui:LogMessage DisplayName="Log the payment" Level="Info">
+                  <ui:LogMessage.Message>
+                    <InArgument x:TypeArguments="x:Object">["Payment run: " + caseId + " (risk " + risk + ")"]</InArgument>
+                  </ui:LogMessage.Message>
+                </ui:LogMessage>
+              </Sequence>
+            </If.Then>
+            <If.Else>
+              <Sequence DisplayName="Send to a person">
+                <ui:AppendLine DisplayName="Add to the person's worklist" FileName="[reviewFile]" Text="[row]" />
+                <Assign DisplayName="Count the hand-over">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:Int32">[out_ToPerson]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:Int32">[out_ToPerson + 1]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <ui:LogMessage DisplayName="Log the hand-over" Level="Info">
+                  <ui:LogMessage.Message>
+                    <InArgument x:TypeArguments="x:Object">["To a person: " + caseId + If(errorText = "", "", " (" + errorText + ")")]</InArgument>
+                  </ui:LogMessage.Message>
+                </ui:LogMessage>
+              </Sequence>
+            </If.Else>
+          </If>
+        </Sequence>
+      </ActivityAction>
+    </ForEach>
+    <ui:LogMessage DisplayName="Log the totals" Level="Info">
+      <ui:LogMessage.Message>
+        <InArgument x:TypeArguments="x:Object">["Done: " + out_Paid.ToString() + " on the payment run, " + out_ToPerson.ToString() + " for a person"]</InArgument>
+      </ui:LogMessage.Message>
+    </ui:LogMessage>
+  </Sequence>
+</Activity>

@@ -1,0 +1,157 @@
+"""Checks the UiPath robot's runs (step 10) against the decision service and writes docs/robot.md.
+
+The robot reads data/processed/robot_queue.csv, asks the decision service about each invoice, and
+writes two lists into its run folder under data/interim/robot/: payment_run.csv (the invoices it
+puts on the payment run) and review_worklist.csv (the invoices it sends to a person). For each run
+this script checks that:
+
+- every invoice on the work list is handled exactly once, and nothing else is;
+- with the service up, the robot pays exactly the invoices the service answers "pay" for, and each
+  payment matches a "pay" answer in the service's audit log, logged before the robot recorded it;
+- with the service down, the robot pays nothing.
+
+Run from the repository root: .venv/Scripts/python src/check_robot_run.py
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pandas as pd
+
+import decision as dc
+import models as m
+
+QUEUE = m.ROOT / "data" / "processed" / "robot_queue.csv"
+RUNS = m.ROOT / "data" / "interim" / "robot"
+AUDIT = m.ROOT / "data" / "interim" / "decision_log.jsonl"
+DOC = m.ROOT / "docs" / "robot.md"
+LISTS = ("payment_run.csv", "review_worklist.csv")
+
+
+def key(case_id, decision_time) -> tuple[str, pd.Timestamp]:
+    return str(case_id), dc.parse_time(decision_time)
+
+
+def read_list(path: Path) -> pd.DataFrame:
+    return pd.read_csv(path, dtype=str, keep_default_na=False) if path.exists() else pd.DataFrame()
+
+
+def read_audit() -> pd.DataFrame:
+    if not AUDIT.exists():
+        return pd.DataFrame(columns=["key", "decision", "logged_at"])
+    rows = [json.loads(line) for line in AUDIT.read_text(encoding="utf-8").splitlines() if line.strip()]
+    a = pd.DataFrame(rows)
+    a["key"] = [key(c, t) if t else (str(c), None) for c, t in zip(a["case_id"], a["decision_time"])]
+    a["logged_at"] = pd.to_datetime(a["logged_at"], utc=True, format="ISO8601")
+    return a
+
+
+def check_run(folder: Path, service_up: bool, queue_keys: list, expected: dict, audit: pd.DataFrame) -> dict:
+    paid, review = (read_list(folder / name) for name in LISTS)
+    handled = [key(c, t) for frame in (paid, review) if len(frame)
+               for c, t in zip(frame["case_id"], frame["decision_time"])]
+    counts = Counter(handled)
+    paid_keys = [key(c, t) for c, t in zip(paid["case_id"], paid["decision_time"])] if len(paid) else []
+    checks = {
+        "every invoice on the work list handled exactly once": set(counts) == set(queue_keys)
+        and all(c == 1 for c in counts.values()),
+    }
+    if service_up:
+        should_pay = {k for k, d in expected.items() if d == dc.PAY}
+        checks["paid exactly the invoices the service answers \"pay\" for"] = set(paid_keys) == should_pay
+        matched = []
+        for k, at in zip(paid_keys, pd.to_datetime(paid["processed_at"], utc=True, format="ISO8601") if len(paid) else []):
+            hits = audit[(audit["key"] == k) & (audit["decision"] == dc.PAY) & (audit["logged_at"] <= at)]
+            matched.append(not hits.empty)
+        checks["every payment matches a logged \"pay\" answer"] = all(matched)
+    else:
+        checks["nothing paid while the service was down"] = not paid_keys
+    errors = review["error"].ne("").sum() if len(review) else 0
+    # The robot writes its own English cause first; what follows a colon is the operating system's
+    # message, in the machine's language, so causes are counted by the robot's part only.
+    causes = review.loc[review["error"].ne(""), "error"].str.split(":").str[0] if len(review) else pd.Series(dtype=str)
+    return {"queue": len(queue_keys), "handled": len(handled), "paid": len(paid_keys), "review": len(review),
+            "review_with_error": int(errors), "checks": checks, "errors": causes.value_counts().to_dict()}
+
+
+def main() -> int:
+    queue = pd.read_csv(QUEUE, dtype=str, keep_default_na=False)
+    queue_keys = [key(c, t) for c, t in zip(queue["case_id"], queue["decision_time"])]
+    d = dc.Decider()
+    expected = {k: d.decide(*k)["decision"] for k in queue_keys}
+    audit = read_audit()
+
+    runs = {"service up": (RUNS / "service-up", True), "service down": (RUNS / "service-down", False)}
+    results = {}
+    for name, (folder, up) in runs.items():
+        if not all((folder / f).exists() for f in LISTS):
+            print(f"{name}: no run found in {folder.relative_to(m.ROOT)}", file=sys.stderr)
+            return 1
+        results[name] = check_run(folder, up, queue_keys, expected, audit)
+        r = results[name]
+        print(f"{name}: {r['handled']} handled, {r['paid']} paid, {r['review']} to a person "
+              f"({r['review_with_error']} with an error); " + "; ".join(f"{c}: {ok}" for c, ok in r["checks"].items()))
+
+    all_ok = all(ok for r in results.values() for ok in r["checks"].values())
+    lines = [
+        "# The robot: the decision service inside a payment process",
+        "",
+        "Generated by [`src/check_robot_run.py`](../src/check_robot_run.py). Do not edit by hand.",
+        "",
+        "The UiPath robot in [`uipath/`](../uipath/) takes its work list from `data/processed/robot_queue.csv`, written by "
+        f"[`src/robot_queue.py`](../src/robot_queue.py): {len(queue) - 1} test invoices drawn at random, plus one invoice "
+        "that does not exist, added on purpose. For each invoice it asks the [decision service](decision-service.md). "
+        "Only an answer with status 200 and `\"decision\": \"pay\"` puts the invoice on the payment run; every other "
+        "outcome, including no answer at all, puts it on a person's worklist with the reason. Nothing is paid: the "
+        "payment run is a file.",
+        "",
+        "| Run | On the work list | Handled | Payment run | Person's worklist | ... with an error |",
+        "|---|---:|---:|---:|---:|---:|",
+        *[f"| {name} | {r['queue']} | {r['handled']} | {r['paid']} | {r['review']} | {r['review_with_error']} |"
+          for name, r in results.items()],
+        "",
+        "| Run | Check | Result |",
+        "|---|---|---|",
+        *[f"| {name} | {check} | {'passed' if ok else 'FAILED'} |"
+          for name, r in results.items() for check, ok in r["checks"].items()],
+        "",
+        "The check is itself checked: [`tests/break_robot_check.py`](../tests/break_robot_check.py) tampers with copies "
+        "of both runs (an invoice paid that the service sent to a person, a payment dropped, an invoice handled twice, "
+        "a payment recorded before the service answered, a payment made while the service was down) and expects the "
+        "check to fail on each, and to pass on the unchanged copies.",
+        "",
+        "Errors that sent an invoice to a person:",
+        "",
+        *[f"- {name}: " + ("; ".join(f"{text} ({n})" for text, n in r["errors"].items()) or "none")
+          for name, r in results.items()],
+        "",
+        "## Run it",
+        "",
+        "With the decision service running (see [decision-service.md](decision-service.md)), build the robot's "
+        "package and run it with UiPath's command-line tools, from the Studio and Robot folders of the UiPath "
+        "installation. The robot needs a UiPath account with a Studio license (the Community plan has one).",
+        "",
+        "```bash",
+        ".venv/Scripts/python src/robot_queue.py",
+        "UiPath.Studio.CommandLine.exe publish -p uipath/InvoiceRobot/project.json -g Custom -f <package-folder>",
+        "UiRobot.exe execute --file <package-folder>/InvoiceRobot.<version>.nupkg --input "
+        "'{\"in_WorkListFile\": \"<repo>/data/processed/robot_queue.csv\", "
+        "\"in_OutputFolder\": \"<repo>/data/interim/robot/service-up\"}'",
+        ".venv/Scripts/python src/check_robot_run.py",
+        "```",
+        "",
+        "For the second run, stop the decision service and pass `data/interim/robot/service-down` as the output "
+        "folder. The robot's lists are written under `data/interim/`, which is not committed.",
+        "",
+    ]
+    DOC.write_text("\n".join(lines), encoding="utf-8")
+    print(f"all checks passed: {all_ok}. Wrote {DOC.relative_to(m.ROOT)}")
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://cloud.uipath.com/draft/2024-12/entry-point",
+  "entryPoints": [
+    {
+      "filePath": "Main.xaml",
+      "uniqueId": "3e31ddb8-19ae-45db-9186-ddb953b7705c",
+      "type": "process",
+      "input": {
+        "type": "object",
+        "properties": {
+          "in_WorkListFile": {
+            "type": "string",
+            "description": "The invoices to handle: a CSV file with case_id and decision_time (written by src/robot_queue.py).",
+            "x-default-expression": "\"..\\..\\data\\processed\\robot_queue.csv\"",
+            "default": "..\\..\\data\\processed\\robot_queue.csv"
+          },
+          "in_OutputFolder": {
+            "type": "string",
+            "description": "Folder for this run's two lists: payment_run.csv and review_worklist.csv.",
+            "x-default-expression": "\"..\\..\\data\\interim\\robot\\service-up\"",
+            "default": "..\\..\\data\\interim\\robot\\service-up"
+          },
+          "in_ServiceUrl": {
+            "type": "string",
+            "description": "The decision service (step 9), on this computer only.",
+            "x-default-expression": "\"http://127.0.0.1:8000/decide\"",
+            "default": "http://127.0.0.1:8000/decide"
+          },
+          "in_TimeoutMs": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "How long to wait for an answer; no answer in time sends the invoice to a person.",
+            "x-default-expression": "10000",
+            "default": 10000
+          }
+        },
+        "required": []
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "out_Paid": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "out_ToPerson": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        }
+      }
+    }
+  ]
+}

@@ -39,6 +39,7 @@ BPI Challenge 2019 (van Dongen, 2019; 4TU.ResearchData; CC BY 4.0), a real purch
 - Step 8a, baselines: how many invoices can be paid without a person at a given correction rate: [docs/baselines.md](docs/baselines.md).
 - Step 8b, the LLM agent: does its stated probability hold, and does it beat the baseline on the same decisions? [docs/llm-agent.md](docs/llm-agent.md).
 - Step 9, the decision service: pay automatically or ask a person, with the reasons, and what it decides on every test invoice: [docs/decision-service.md](docs/decision-service.md).
+- Step 10, the robot: a UiPath robot puts the decision service inside a payment process, checked against the service's audit log with the service up and down: [docs/robot.md](docs/robot.md).
 
 ## Reproduce
 
@@ -61,6 +62,9 @@ ollama pull qwen3.5:4b                       # the local LLM, through Ollama
 .venv/Scripts/python tests/break_check.py                 # each test fails when its behaviour is broken
 .venv/Scripts/python src/replay_decisions.py              # the service on every test invoice
 .venv/Scripts/uvicorn --app-dir src api:app --host 127.0.0.1 --port 8000   # run the service
+.venv/Scripts/python src/robot_queue.py                   # the robot's work list
+.venv/Scripts/python src/check_robot_run.py               # after the robot runs (docs/robot.md says how)
+.venv/Scripts/python tests/break_robot_check.py           # the robot check fails on tampered runs
 ```
 
 The four LLM runs take hours on a laptop GPU. A rerun resumes where the last one stopped; `--pause` and `--max-gpu-temp` keep the GPU cool. Every answer records the model digest, which the report quotes.
